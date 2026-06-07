@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBA费用测算器 (2026多站点版)</title>
+<style>
+  :root {
+    --primary: #FF9900;
+    --primary-dark: #E88B00;
+    --bg: #f5f5f5;
+    --card: #ffffff;
+    --text: #333;
+    --text-light: #666;
+    --border: #ddd;
+    --radius: 12px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; display: flex; justify-content: center; padding: 20px;
+  }
+  .container { max-width: 640px; width: 100%; }
+  .header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff; padding: 24px 24px 18px;
+    border-radius: var(--radius) var(--radius) 0 0; text-align: center;
+  }
+  .header h1 { font-size: 20px; font-weight: 700; margin-bottom: 2px; }
+  .header p { font-size: 12px; opacity: 0.9; }
+  .card {
+    background: var(--card); border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px;
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .form-group { display: flex; flex-direction: column; }
+  .form-group label { font-size: 13px; font-weight: 600; color: var(--text-light); margin-bottom: 4px; }
+  .input-wrap { position: relative; display: flex; align-items: center; }
+  .input-wrap input {
+    width: 100%; padding: 10px 12px; border: 2px solid var(--border);
+    border-radius: 8px; font-size: 16px; font-weight: 600; outline: none; transition: border-color 0.2s;
+  }
+  .input-wrap input:focus { border-color: var(--primary); }
+  .input-wrap .unit { position: absolute; right: 10px; font-size: 13px; color: var(--text-light); pointer-events: none; }
+  .form-full { margin-bottom: 12px; }
+  .form-full label { font-size: 13px; font-weight: 600; color: var(--text-light); display: block; margin-bottom: 4px; }
+  .form-full .input-wrap input { width: 100%; }
+  .region-selector { display: flex; gap: 6px; margin-bottom: 14px; }
+  .region-btn {
+    flex: 1; padding: 10px 6px; border: 2px solid var(--border);
+    border-radius: 8px; background: #fff; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .region-btn:hover { border-color: var(--primary); }
+  .region-btn.active { border-color: var(--primary); background: #FFF8ED; color: var(--primary-dark); }
+  .region-btn .sub { display: block; font-size: 10px; font-weight: 400; color: #999; margin-top: 1px; }
+  .price-tier { margin-bottom: 14px; }
+  .price-tier label { font-size: 13px; font-weight: 600; color: var(--text-light); display: block; margin-bottom: 4px; }
+  .tier-options { display: flex; gap: 8px; }
+  .tier-btn {
+    flex: 1; padding: 10px; border: 2px solid var(--border); border-radius: 8px;
+    background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; text-align: center;
+  }
+  .tier-btn:hover { border-color: var(--primary); }
+  .tier-btn.active { border-color: var(--primary); background: #FFF8ED; color: var(--primary-dark); }
+  .btn-calc {
+    width: 100%; padding: 14px; background: var(--primary); color: #fff;
+    border: none; border-radius: 8px; font-size: 16px; font-weight: 700;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .btn-calc:hover { background: var(--primary-dark); }
+  .results { display: none; margin-top: 18px; }
+  .results.show { display: block; }
+  .result-section { background: #FAFAFA; border-radius: 8px; padding: 14px; margin-bottom: 10px; }
+  .result-section h3 { font-size: 13px; color: var(--text-light); margin-bottom: 8px; font-weight: 600; }
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 14px; }
+  .result-row:not(:last-child) { border-bottom: 1px dashed #eee; }
+  .result-row .label { color: var(--text-light); }
+  .result-row .value { font-weight: 600; }
+  .result-row .highlight { color: var(--primary-dark); font-weight: 700; }
+  .fee-total {
+    background: linear-gradient(135deg, #FFF8ED, #FFEED6);
+    border: 2px solid var(--primary); border-radius: 12px;
+    padding: 16px; text-align: center; margin-bottom: 10px;
+  }
+  .fee-total .currency { font-size: 16px; font-weight: 700; }
+  .fee-total .amount { font-size: 34px; font-weight: 800; color: var(--primary-dark); }
+  .fee-total .label { font-size: 13px; color: var(--text-light); margin-top: 4px; }
+  .fee-breakdown { margin-top: 10px; font-size: 13px; color: var(--text-light); text-align: center; }
+  .tier-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .badge-ss { background: #E8F5E9; color: #2E7D32; }
+  .badge-ls { background: #E3F2FD; color: #1565C0; }
+  .badge-so { background: #FFF3E0; color: #E65100; }
+  .badge-lo { background: #FBE9E7; color: #BF360C; }
+  .badge-xl { background: #FCE4EC; color: #C62828; }
+  .badge-sp { background: #F3E5F5; color: #6A1B9A; }
+  .warning {
+    background: #FFF8E1; border: 1px solid #FFE082; border-radius: 8px;
+    padding: 10px 14px; font-size: 12px; color: #795548; margin-top: 10px; line-height: 1.6;
+  }
+  @media (max-width: 500px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .region-selector { flex-wrap: wrap; }
+    .region-btn { min-width: 48%; }
+    .header h1 { font-size: 17px; }
+    .fee-total .amount { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>FBA 费用测算器 (2026)</h1>
+    <p>多站点 · 官方费率 · 含燃油附加费</p>
+  </div>
+  <div class="card">
+    <div class="region-selector">
+      <button class="region-btn active" onclick="switchRegion('us',this)">
+        US <span class="sub">美国站 (USD)</span>
+      </button>
+      <button class="region-btn" onclick="switchRegion('uk',this)">
+        UK <span class="sub">英国站 (GBP)</span>
+      </button>
+      <button class="region-btn" onclick="switchRegion('de',this)">
+        DE <span class="sub">德国站 (EUR)</span>
+      </button>
+      <button class="region-btn" onclick="switchRegion('fr',this)">
+        FR <span class="sub">法国站 (EUR)</span>
+      </button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>长度 (cm)</label>
+        <div class="input-wrap">
+          <input type="number" id="length" placeholder="0" min="0" step="0.1">
+          <span class="unit">cm</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>宽度 (cm)</label>
+        <div class="input-wrap">
+          <input type="number" id="width" placeholder="0" min="0" step="0.1">
+          <span class="unit">cm</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>高度 (cm)</label>
+        <div class="input-wrap">
+          <input type="number" id="height" placeholder="0" min="0" step="0.1">
+          <span class="unit">cm</span>
+        </div>
+      </div>
+    </div>
+    <div class="form-full">
+      <label>重量 (克)</label>
+      <div class="input-wrap">
+        <input type="number" id="weight" placeholder="0" min="0" step="1">
+        <span class="unit">g</span>
+      </div>
+    </div>
+
+    <!-- Price tier (US only) -->
+    <div class="price-tier" id="priceTierGroup">
+      <label>产品售价区间</label>
+      <div class="tier-options">
+        <button class="tier-btn" data-tier="low" onclick="selectTier(this)">&lt; $10</button>
+        <button class="tier-btn active" data-tier="mid" onclick="selectTier(this)">$10 ~ $50</button>
+        <button class="tier-btn" data-tier="high" onclick="selectTier(this)">&gt; $50</button>
+      </div>
+    </div>
+
+    <button class="btn-calc" onclick="calculate()">测算 FBA 费用</button>
+    <div class="results" id="results">
+      <div class="fee-total">
+        <div class="currency" id="currencySymbol">US$</div>
+        <div class="amount" id="totalFee">0.00</div>
+        <div class="label" id="feeLabel">FBA 配送费估算（含燃油附加费）</div>
+      </div>
+      <div class="fee-breakdown" id="feeBreakdown"></div>
+      <div class="result-section">
+        <h3>尺寸与重量</h3>
+        <div class="result-row"><span class="label">产品尺寸</span><span class="value" id="dimDisplay">-</span></div>
+        <div class="result-row"><span class="label">实际重量</span><span class="value" id="wtDisplay">-</span></div>
+        <div class="result-row"><span class="label">体积重</span><span class="value" id="dimWtDisplay">-</span></div>
+        <div class="result-row"><span class="label">计费重量</span><span class="value highlight" id="billWtDisplay">-</span></div>
+      </div>
+      <div class="result-section">
+        <h3>尺寸分段</h3>
+        <div class="result-row"><span class="label">分段</span><span class="value"><span class="tier-badge" id="tierBadge">-</span></span></div>
+        <div class="result-row"><span class="label">说明</span><span class="value" id="tierReason" style="font-size:12px;color:var(--text-light)">-</span></div>
+      </div>
+      <div class="warning" id="warningText">⚠️ 以上为估算值，实际以卖家后台为准。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// ═══════════════════ OFFICIAL FEE DATA ═══════════════════
+// Source: Amazon Rate Card Europe, effective 17 April 2026
+// ============================================================
+
+const REGIONS = {
+  us: { label: '美国站', currency: 'US$', fuelRate: 0.035 },
+  uk: { label: '英国站', currency: '£', fuelRate: 0.015 },
+  de: { label: '德国站', currency: '€', fuelRate: 0.015 },
+  fr: { label: '法国站', currency: '€', fuelRate: 0.015 },
+};
+
+// Zone-specific fee column index for multi-column table
+// [UK(£), DE CEP(€), FR(€)]
+const COL = { uk: 0, de: 1, fr: 2 };
+
+// EU size tiers (dimensions in cm)
+// Standard fees [UK(£), DE CEP(€), FR(€)]
+// Low-price fees apply to products ≤ £20/€20
+const EU_TIERS = [
+  { name: '薄信封', css: 'badge-ss', dim: { l:33, m:23, s:2.5 }, wtMax: 80,
+    std: [[1.83,2.07,2.75],[1.87,2.11,2.76],[1.89,2.13,2.78],[2.07,2.26,3.30]],
+    low: [[1.46,1.61,1.87],[1.50,1.64,1.90],[1.52,1.66,1.92],[1.67,1.80,2.06]],
+    wt: [20,40,60,80] },
+  { name: '标准信封', css: 'badge-ss', dim: { l:33, m:23, s:2.5 }, wtMax: 460,
+    std: [[2.08,2.28,3.32],[2.10,2.31,3.33],[2.16,2.42,3.77]],
+    low: [[1.70,1.83,2.09],[1.73,1.86,2.12],[1.87,2.02,2.28]],
+    wt: [100,210,460] },
+  { name: '大信封', css: 'badge-ss', dim: { l:33, m:23, s:4 }, wtMax: 960,
+    std: [[2.72,2.78,4.39]], low: [[2.42,2.39,2.65]], wt: [960] },
+  { name: '加厚信封', css: 'badge-ss', dim: { l:33, m:23, s:6 }, wtMax: 960,
+    std: [[2.94,3.16,4.72]], low: [[2.65,2.78,3.04]], wt: [960] },
+  { name: '小包裹', css: 'badge-ls', dim: { l:35, m:25, s:12 }, wtMax: 3900,
+    std: [[2.91,3.12,4.56],[3.00,3.13,5.07],[3.04,3.14,5.79],[3.05,3.15,5.87],[3.25,3.17,6.10],[3.27,4.28,7.80]],
+    low: [[2.67,2.78,3.04],[2.70,2.99,3.25],,,,,],
+    wt: [150,400,900,1400,1900,3900] },
+  { name: '标准包裹', css: 'badge-ls', dim: { l:45, m:34, s:26 }, wtMax: 11900,
+    std: [[2.94,3.13,4.58],[3.01,3.16,5.22],[3.06,3.18,6.01],[3.26,3.67,6.41],[3.48,3.69,6.44],[3.49,4.29,7.08],[3.54,4.83,7.81],[3.56,4.96,8.22],[3.57,5.77,8.84],[3.58,6.39,9.38]],
+    low: [[2.70,2.82,3.25],,,,,,,,,,],
+    wt: [150,400,900,1400,1900,2900,3900,5900,8900,11900] },
+  // Small oversize: ≤ 61 x 46 x 46 cm, ≤ 1.76 kg (standard only, no low-price)
+  { name: '小号超大件', css: 'badge-so', dim: { l:61, m:46, s:46 }, wtMax: 1760,
+    std: [[3.49,4.30,7.05]], low: null, wt: [760] },
+];
+
+
+// US fee data (unchanged)
+const TIER_LABELS = { low: 0, mid: 1, high: 2 };
+const SMALL_STANDARD_FEES = [
+  { maxOz: 2,  fees: [2.43, 3.32, 3.58] }, { maxOz: 4,  fees: [2.49, 3.42, 3.68] },
+  { maxOz: 6,  fees: [2.56, 3.45, 3.71] }, { maxOz: 8,  fees: [2.66, 3.54, 3.80] },
+  { maxOz: 10, fees: [2.77, 3.68, 3.94] }, { maxOz: 12, fees: [2.82, 3.78, 4.04] },
+  { maxOz: 14, fees: [2.92, 3.91, 4.17] }, { maxOz: 16, fees: [2.95, 3.96, 4.22] },
+];
+const LARGE_STANDARD_FEES = [
+  { maxOz: 4,    fees: [2.91, 3.73, 3.99] }, { maxOz: 8,    fees: [3.13, 3.95, 4.21] },
+  { maxOz: 12,   fees: [3.38, 4.20, 4.46] }, { maxOz: 16,   fees: [3.78, 4.60, 4.86] },
+  { maxLb: 1.25, fees: [4.22, 5.04, 5.30] }, { maxLb: 1.5,  fees: [4.60, 5.42, 5.68] },
+  { maxLb: 1.75, fees: [4.75, 5.57, 5.83] }, { maxLb: 2,    fees: [5.00, 5.82, 6.08] },
+  { maxLb: 2.25, fees: [5.10, 5.92, 6.18] }, { maxLb: 2.5,  fees: [5.28, 6.10, 6.36] },
+  { maxLb: 2.75, fees: [5.44, 6.26, 6.52] }, { maxLb: 3,    fees: [5.85, 6.67, 6.93] },
+];
+const LARGE_STANDARD_3PLUS = { baseFees: [6.15, 6.97, 7.23], per4oz: 0.08 };
+const OVERSIZE_BASES = {
+  'small-bulky':   { baseFees: [6.78, 7.55, 7.55], perLb: 0.38 },
+  'large-bulky':   { baseFees: [8.58, 9.35, 9.35], perLb: 0.38 },
+  'extra-large-0': { baseFees: [25.56, 26.33, 26.33], perLb: 0.38, overLb: 1 },
+  'extra-large-50':{ baseFees: [36.35, 37.32, 37.32], perLb: 0.75, overLb: 51 },
+  'extra-large-70':{ baseFees: [50.55, 51.32, 51.32], perLb: 0.75, overLb: 71 },
+  'extra-large-150':{ baseFees: [194.18, 194.95, 194.95], perLb: 0.19, overLb: 151 },
+};
+
+// ============================================================
+let currentRegion = 'us';
+let selectedPriceTier = 'mid';
+let history = JSON.parse(localStorage.getItem('fbaCalcHist3') || '[]');
+
+function cmToInch(cm) { return cm / 2.54; }
+function gToLb(g) { return g / 453.592; }
+function round(v, d) { const f = Math.pow(10, d); return Math.round(v * f) / f; }
+
+function sortDim(l, w, h) {
+  const arr = [l, w, h].sort((a,b) => b - a);
+  return { longest: arr[0], median: arr[1], shortest: arr[2] };
+}
+
+// ---------- US calculation ----------
+function calcUSDimWt(lCm, wCm, hCm) {
+  return (cmToInch(lCm) * cmToInch(wCm) * cmToInch(hCm)) / 139;
+}
+
+function determineUSTier(lInch, wInch, hInch, wtLb) {
+  const { longest, median, shortest } = sortDim(lInch, wInch, hInch);
+  const wtOz = wtLb * 16;
+  if (longest <= 15 && median <= 12 && shortest <= 0.75 && wtOz <= 16)
+    return { label: '小号标准', css: 'badge-ss', reason: `最长≤15" 中边≤12" 最短≤0.75" 重量≤16oz` };
+  if (longest <= 18 && median <= 14 && shortest <= 8 && wtLb <= 20)
+    return { label: '大号标准', css: 'badge-ls', reason: `最长≤18" 中边≤14" 最短≤8" 重量≤20lb` };
+  const gpl = longest + (median + shortest) * 2;
+  if (longest <= 60 && median <= 30 && wtLb <= 50)
+    return { label: '小体积大件', css: 'badge-so', reason: `最长≤60" 中边≤30" 重量≤50lb` };
+  if (longest <= 108 && median <= 30 && gpl <= 165 && wtLb <= 50)
+    return { label: '大体积大件', css: 'badge-lo', reason: `最长≤108" 围长≤165" 重量≤50lb` };
+  return { label: '超大件', css: 'badge-xl', reason: `超出标准尺寸` };
+}
+
+function lookupUSFee(wtLb, tierLabel, priceIdx) {
+  const wtOz = wtLb * 16;
+  const isSS = tierLabel === '小号标准';
+  const table = isSS ? SMALL_STANDARD_FEES : LARGE_STANDARD_FEES;
+  for (const r of table) {
+    if (r.maxOz !== undefined && wtOz <= r.maxOz) return r.fees[priceIdx];
+    if (r.maxLb !== undefined && wtLb <= r.maxLb) return r.fees[priceIdx];
+  }
+  if (!isSS) {
+    const extra = wtOz > 48 ? Math.ceil((wtOz - 48) / 4) : 0;
+    return LARGE_STANDARD_3PLUS.baseFees[priceIdx] + extra * 0.08;
+  }
+  return 0;
+}
+
+// ---------- EU calculation ----------
+function findEUTier(lCm, wCm, hCm, wtG, useLowPrice) {
+  const { longest, median, shortest } = sortDim(lCm, wCm, hCm);
+  for (const tier of EU_TIERS) {
+    const d = tier.dim;
+    if (longest <= d.l && median <= d.m && shortest <= d.s && wtG <= tier.wtMax) {
+      for (let i = 0; i < tier.wt.length; i++) {
+        if (wtG <= tier.wt[i]) {
+          const fee = useLowPrice && tier.low && tier.low[i] ? tier.low[i] : tier.std[i];
+          return { name: tier.name, css: tier.css, fee, reason: `${tier.name} 重量≤${tier.wt[i]}g` };
+        }
+      }
+    }
+  }
+  return { name: '超大件', css: 'badge-xl', fee: [5.50, 6.50, 10.00], reason: '超出标准尺寸' };
+}
+
+function calcEUDimWt(l, w, h) { return (l * w * h) / 5000; }
+
+// ---------- Main ----------
+function calculate() {
+  const l = parseFloat(document.getElementById('length').value);
+  const w = parseFloat(document.getElementById('width').value);
+  const h = parseFloat(document.getElementById('height').value);
+  const wt = parseFloat(document.getElementById('weight').value);
+  if (!l || !w || !h || !wt || l <= 0 || w <= 0 || h <= 0 || wt <= 0) {
+    alert('请完整填写产品尺寸 (cm) 和重量 (g)');
+    return;
+  }
+
+  const r = currentRegion;
+  const cfg = REGIONS[r];
+  let baseFee, surcharge, totalFee, tierInfo, dimDesc, billWtDesc, dimDisplay, wtDisplay;
+
+  if (r === 'us') {
+    const lI = cmToInch(l), wI = cmToInch(w), hI = cmToInch(h);
+    const wtLb = gToLb(wt);
+    const dimWt = calcUSDimWt(l, w, h);
+    const bill = Math.max(wtLb, dimWt);
+    // Read active price tier directly from the button
+    const activeBtn = document.querySelector('.tier-btn.active');
+    const activeTier = activeBtn ? activeBtn.dataset.tier : 'mid';
+    selectedPriceTier = activeTier; // keep in sync
+    // Use nullish coalescing: 0 is a valid index (for low tier), only fallback on undefined/null
+    const priceIdx = TIER_LABELS[activeTier] ?? 1;
+    const t = determineUSTier(lI, wI, hI, bill);
+    tierInfo = t;
+    baseFee = lookupUSFee(bill, t.label, priceIdx);
+    surcharge = baseFee * 0.035;
+    totalFee = baseFee + surcharge;
+    dimDisplay = `${round(lI,1)}" × ${round(wI,1)}" × ${round(hI,1)}"`;
+    wtDisplay = `${round(wtLb,2)} lb (${wt}g)`;
+    dimDesc = `体积重: ${round(dimWt,2)} lb (${round(lI,1)}"×${round(wI,1)}"×${round(hI,1)}" ÷ 139)`;
+    billWtDesc = `${round(bill,2)} lb${bill > wtLb ? ' (体积重>实重)' : ' (实重≥体积重)'}`;
+  } else {
+    // UK / DE / FR
+    const dimWtG = calcEUDimWt(l, w, h);
+    const billG = Math.max(wt, Math.ceil(dimWtG));
+    const colIdx = r === 'uk' ? 0 : r === 'de' ? 1 : 2;
+    const useLowPrice = selectedPriceTier === 'low';
+    const result = findEUTier(l, w, h, billG, useLowPrice);
+    tierInfo = { label: result.name, css: result.css, reason: result.reason };
+
+    // Oversize: use per-kg pricing for small oversize+
+    if (result.fee.length === 3) {
+      if (billG <= 760) {
+        baseFee = result.fee[colIdx];
+      } else {
+        // For items > 760g in oversize, use base + per kg
+        const rates = { uk: 0.25, de: 0.18, fr: 0.20 };
+        const perKg = rates[r] || 0.20;
+        const extraKg = (billG - 760) / 1000;
+        baseFee = result.fee[colIdx] + extraKg * perKg;
+      }
+    } else {
+      baseFee = result.fee;
+    }
+    surcharge = baseFee * cfg.fuelRate;
+    totalFee = baseFee + surcharge;
+    dimDisplay = `${l} × ${w} × ${h} cm`;
+    wtDisplay = `${wt} g (${round(wt/1000,2)} kg)`;
+    dimDesc = `体积重: ${round(dimWtG,0)} g (${l}×${w}×${h} cm ÷ 5000)`;
+    billWtDesc = `${round(billG,0)} g${billG > wt ? ' (体积重>实重)' : ' (实重≥体积重)'}`;
+  }
+
+  // Display
+  document.getElementById('results').classList.add('show');
+  document.getElementById('currencySymbol').textContent = cfg.currency;
+  document.getElementById('totalFee').textContent = totalFee.toFixed(2);
+  const tierNames = { low: '<$10/低价', mid: '$10-$50/标准', high: '>$50/高价' };
+  document.getElementById('feeBreakdown').innerHTML =
+    `基础费 <strong>${cfg.currency}${baseFee.toFixed(2)}</strong>` +
+    `<span> · </span>` +
+    `燃油附加费(${(cfg.fuelRate*100).toFixed(1)}%) <strong>+${cfg.currency}${surcharge.toFixed(2)}</strong>` +
+    `<br><small style="color:#999">当前选中: ${tierNames[selectedPriceTier] || selectedPriceTier}</small>`;
+  document.getElementById('dimDisplay').textContent = dimDisplay;
+  document.getElementById('wtDisplay').textContent = wtDisplay;
+  document.getElementById('dimWtDisplay').textContent = dimDesc;
+  document.getElementById('billWtDisplay').textContent = billWtDesc;
+
+  const badge = document.getElementById('tierBadge');
+  badge.textContent = tierInfo.label;
+  badge.className = `tier-badge ${tierInfo.css}`;
+  document.getElementById('tierReason').textContent = tierInfo.reason;
+
+  const pct = (cfg.fuelRate * 100).toFixed(1);
+  document.getElementById('warningText').innerHTML =
+    `以上结果为估算值，实际费用以亚马逊卖家后台为准。` +
+    `<br>${cfg.label} 2026年4月17日起已含${pct}%燃油附加费。` +
+    (r === 'us' ? '旺季(10月-次年1月)费率上浮。' : '') +
+    `<br><small>数据来源: Amazon Rate Card Europe (2026-04-17)</small>`;
+
+  // History
+  const entry = { r, dim: `${l}×${w}×${h} cm`, wt: `${wt} g`, fee: `${cfg.currency}${totalFee.toFixed(2)}`, tier: tierInfo.label };
+  history.unshift(entry);
+  if (history.length > 20) history.pop();
+  localStorage.setItem('fbaCalcHist3', JSON.stringify(history));
+  renderHistory();
+}
+
+function switchRegion(region, btn) {
+  currentRegion = region;
+  document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('results').classList.remove('show');
+  // Show price tier for all regions
+  const tierGroup = document.getElementById('priceTierGroup');
+  const btns = tierGroup.querySelectorAll('.tier-btn');
+  tierGroup.style.display = 'block';
+  if (region === 'us') {
+    btns[0].textContent = '< $10'; btns[1].textContent = '$10 ~ $50'; btns[2].textContent = '> $50';
+    btns[2].style.display = 'block';
+    tierGroup.querySelector('label').textContent = '产品售价区间';
+  } else {
+    btns[0].textContent = '低价 (≤£20/€20)'; btns[1].textContent = '标准'; btns[2].style.display = 'none';
+    if (btns[1].classList.contains('active')) { selectedPriceTier = 'mid'; }
+    tierGroup.querySelector('label').textContent = '售价区间';
+  }
+}
+
+function selectTier(btn) {
+  document.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedPriceTier = btn.dataset.tier;
+  // Auto-recalculate if results are showing
+  const results = document.getElementById('results');
+  if (results.classList.contains('show')) {
+    calculate();
+  }
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!el) return;
+  if (history.length === 0) { el.innerHTML = '<div style="color:#999;font-size:12px;padding:6px 0;">暂无记录</div>'; return; }
+  el.innerHTML = history.slice(0,10).map((h, i) =>
+    `<div class="history-item" onclick="loadHistory(${i})">` +
+    `<span class="dim">[${h.r.toUpperCase()}] ${h.dim} · ${h.wt}</span>` +
+    `<span class="fee">${h.fee} <span style="font-weight:400;color:#999;font-size:11px">${h.tier}</span></span></div>`
+  ).join('');
+}
+
+function loadHistory(i) {
+  const e = history[i];
+  const m = e.dim.match(/([\d.]+)×([\d.]+)×([\d.]+)/);
+  if (m) { document.getElementById('length').value = m[1]; document.getElementById('width').value = m[2]; document.getElementById('height').value = m[3]; }
+  const wm = e.wt.match(/([\d.]+)/);
+  if (wm) document.getElementById('weight').value = wm[1];
+  if (e.r && e.r !== currentRegion) {
+    const btns = document.querySelectorAll('.region-btn');
+    const idx = { us: 0, uk: 1, de: 2, fr: 3 };
+    if (idx[e.r] !== undefined) switchRegion(e.r, btns[idx[e.r]]);
+  }
+  calculate();
+}
+
+function clearHistory() { if (confirm('确定清空？')) { history = []; localStorage.removeItem('fbaCalcHist3'); renderHistory(); } }
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Init: US price tier visible, third button shown
+  document.querySelectorAll('.tier-btn')[2].style.display = 'block';
+  const card = document.querySelector('.card');
+  const hDiv = document.createElement('div');
+  hDiv.style.marginTop = '14px';
+  hDiv.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:14px;font-weight:600;color:#666">测算记录</span><span style="font-size:12px;color:#999;cursor:pointer" onclick="clearHistory()">清空</span></div><div id="historyList"></div>`;
+  card.appendChild(hDiv);
+  renderHistory();
+});
+</script>
+</body>
+</html>
